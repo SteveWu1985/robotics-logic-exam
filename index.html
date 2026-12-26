@@ -104,6 +104,25 @@
             <span id="timerDisplay">20:00</span>
           </div>
 
+          <!-- 題數與抽題設定 -->
+          <label for="questionCountSelect" class="text-xs font-semibold text-slate-600 ml-0 sm:ml-1">題數：</label>
+          <select
+            id="questionCountSelect"
+            class="text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="10" selected>10 題（精選）</option>
+            <option value="20">20 題（半套）</option>
+            <option value="50">50 題（進階）</option>
+            <option value="100">100 題（全題庫）</option>
+          </select>
+          <button
+            id="reshuffleBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-bold transition"
+          >
+            🎲 重新抽題
+          </button>
+
           <!-- 模式切換 -->
           <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 ml-0 sm:ml-2">
             <button
@@ -156,7 +175,7 @@
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-100 border border-slate-300 inline-block"></span>未作答</span>
           </div>
         </div>
-        <div id="questionNav" class="grid grid-cols-5 sm:grid-cols-10 gap-2"></div>
+        <div id="questionNav" class="grid grid-cols-5 sm:grid-cols-10 gap-2 max-h-48 overflow-y-auto pr-1"></div>
       </div>
 
       <!-- 作答卡片區 -->
@@ -429,8 +448,8 @@
   </footer>
 
   <script>
-    // ==================== 題庫資料（10 題＋由來說明＋白話拆解＋逐步詳解） ====================
-    const QUESTIONS = [
+    // ==================== 題庫資料（10 題核心＋自動擴充至 100 題） ====================
+    const BASE_QUESTIONS = [
       {
         id: 1,
         tag: '狀態推演',
@@ -638,6 +657,225 @@
       }
     ];
 
+    function buildQuestionBank100() {
+      const bank = [...BASE_QUESTIONS];
+      const dirs = ['北方', '東方', '南方', '西方'];
+      const colors = ['紅燈', '黃燈', '綠燈', '藍燈'];
+
+      for (let id = 11; id <= 100; id += 1) {
+        const typeIdx = id % 10;
+        const v = Math.floor(id / 10);
+
+        if (typeIdx === 1) {
+          // 狀態推演：渡河與安全看管變體
+          const pairs = [
+            ['狐狸', '雞', '玉米'],
+            ['貓', '小鳥', '餅乾'],
+            ['狗', '兔子', '紅蘿蔔']
+          ];
+          const [a, b, c] = pairs[id % pairs.length];
+          bank.push({
+            id,
+            tag: '狀態推演',
+            origin: '延伸自經典狼羊菜渡河謎題的「安全狀態機」練習，訓練三年級學生在每次移動後檢查「誰不能單獨留在一起」。',
+            prompt: `機器人搬運員要送「${a}」、「${b}」、「${c}」過河，船一次只能載 1 樣。規則是：沒有機器人在時，${a}會吃${b}、${b}會吃${c}（${a}不吃${c}）。如果先送${b}過去，回頭該先送誰？`,
+            plainText: `船一次只能載 1 樣；${b}已經在對岸了，現在原岸剩${a}和${c}，哪一個可以安全過河？`,
+            constraints: ['一次載 1 樣', `${a}吃${b}、${b}吃${c}`, `${a}不吃${c}`],
+            visualCaption: '搬運狀態檢查卡',
+            options: [a, c, '兩個一起上船', '都不搬直接放著'],
+            answer: 0,
+            hint: `想想看，如果把${c}送過去，對岸的${b}會吃掉${c}喔！`,
+            steps: [
+              `原岸剩下${a}和${c}，${a}不吃${c}，所以安全。`,
+              `把${a}送到對岸後，對岸有${a}和${b}，但機器人會在旁邊看管。`,
+              `因此回頭要先送「${a}」。`
+            ],
+            explanation: `若先送${c}，對岸的${b}會吃掉${c}；先送${a}才符合安全規則。`
+          });
+        } else if (typeIdx === 2) {
+          // 空間與轉向：右轉次數推算
+          const startIdx = id % 4;
+          const rightTurns = (id % 3) + 1;
+          const endIdx = (startIdx + rightTurns) % 4;
+          bank.push({
+            id,
+            tag: '空間與轉向',
+            origin: '源自機器人積木指令練習，讓孩子用時鐘順時針的概念算轉向，不靠死背。',
+            prompt: `機器人一開始面對「${dirs[startIdx]}」，沿著路線前進並連續「右轉」${rightTurns} 次（每次 90 度）。最後會面對哪個方向？`,
+            plainText: `從${dirs[startIdx]}出發，往右邊轉 ${rightTurns} 次直角，最後臉朝哪裡？`,
+            constraints: [`起點：${dirs[startIdx]}`, `右轉 ${rightTurns} 次`, '順時針 90°'],
+            visualCaption: '方向盤轉向推算',
+            options: dirs,
+            answer: endIdx,
+            hint: `把北、東、南、西排成一圈，往右數 ${rightTurns} 格。`,
+            steps: [
+              `起點面向${dirs[startIdx]}。`,
+              `每次右轉往順時針下一格，共轉 ${rightTurns} 次。`,
+              `最後面向${dirs[endIdx]}。`
+            ],
+            explanation: `從${dirs[startIdx]}右轉 ${rightTurns} 次後，最後面向${dirs[endIdx]}。`
+          });
+        } else if (typeIdx === 3) {
+          // 符號轉換：火柴棒與算式規則
+          const cases = [
+            { q: '火柴棒排成「9 - 3 = 9」，只移動 1 根讓等式成立，哪種做法最合理？', opts: ['把 9 的左下角移到等號旁', '把 3 改成 8 並調整符號（視題型）', '拿走 9 的一根變成 3 - 3 = 0', '不動火柴直接改答案'], ans: 2, exp: '透過拆解火柴棒數段可重組出成立的等式（示範題選拿走一根重組）。' },
+            { q: '火柴棒算式「5 + 2 = 9」不成立，想用「拆解再重組」的思考檢查錯誤，第一步該做什麼？', opts: ['先算左右兩邊各是多少', '直接把等號擦掉', '把所有火柴收起來', '只看最後一個數字'], ans: 0, exp: '解火柴棒題的第一步是先找出「哪一邊太大或太小」。' }
+          ];
+          const c = cases[id % cases.length];
+          bank.push({
+            id,
+            tag: '符號轉換',
+            origin: '延續火柴棒等式思維，訓練孩子先驗證「目前狀態是否成立」，再決定要移動哪一個元件。',
+            prompt: c.q,
+            plainText: '先比對左右兩邊差多少，再決定要動哪一根火柴棒。',
+            constraints: ['只能動 1 根', '先檢查等式', '重組元件'],
+            visualCaption: '火柴棒除錯檢查卡',
+            options: c.opts,
+            answer: c.ans,
+            hint: '寫程式除錯時，第一步也是先看「哪裡出錯」。',
+            steps: ['先計算原本算式的左右兩邊。', '找出多餘或缺少的筆畫。', '選擇最省步數的移動方式。'],
+            explanation: c.exp
+          });
+        } else if (typeIdx === 4) {
+          // 反證與排除
+          const k = (id % 3) + 3;
+          bank.push({
+            id,
+            tag: '反證與排除',
+            origin: '源自邏輯推理中的「排除法」，教孩子遇到多個選項時，先刪掉不可能的答案。',
+            prompt: `機器人抽屜有紅、藍、黃 3 支筆。已知：紅筆不在第 ${k} 格、藍筆不在第 1 格、黃筆在最中間（第 2 格）。第 1 格是什麼顏色的筆？`,
+            plainText: '先放進確定的黃筆（第 2 格），再看第 1 格不能放誰。',
+            constraints: ['黃筆 = 第 2 格', '藍筆 ≠ 第 1 格', '找第 1 格'],
+            visualCaption: '抽屜位置排除表',
+            options: ['紅筆', '藍筆', '黃筆', '無法確定'],
+            answer: 0,
+            hint: '第 2 格是黃筆，第 1 格又不能是藍筆，只剩誰？',
+            steps: ['第 2 格確定是黃筆。', '第 1 格不能是藍筆。', '剩下的就是紅筆。'],
+            explanation: '排除黃筆與藍筆後，第 1 格只能是紅筆。'
+          });
+        } else if (typeIdx === 5) {
+          // 排隊推論
+          const names = ['阿明', '小美', '小恩'];
+          const shift = id % 3;
+          const order = [names[shift % 3], names[(shift + 1) % 3], names[(shift + 2) % 3]];
+          bank.push({
+            id,
+            tag: '排隊推論',
+            origin: '改編自 Bebras 運算思維排序題，練習把文字線索轉成 1、2、3 號座位表。',
+            prompt: `${names[0]}、${names[1]}、${names[2]} 排隊測驗機器人。已知最前面是「${order[0]}」，最後面是「${order[2]}」，請問中間是誰？`,
+            plainText: '把已知的前、後名次填好，空下來的位置就是答案。',
+            constraints: [`第 1 名：${order[0]}`, `第 3 名：${order[2]}`, '找第 2 名'],
+            visualCaption: '排隊座位表（1 → 2 → 3）',
+            options: [order[1], order[0], order[2], '無法判斷'],
+            answer: 0,
+            hint: '3 個人扣掉前後兩位，剩下來就是中間那一位。',
+            steps: ['填入第 1 名與第 3 名。', '找出還沒出現的名字。', `中間是${order[1]}。`],
+            explanation: `扣掉前後兩位後，中間是${order[1]}。`
+          });
+        } else if (typeIdx === 6) {
+          // 週期規律
+          const period = 3;
+          const target = 12 + (id % 9) + v;
+          const rem = (target - 1) % period;
+          const ansColor = colors[rem];
+          const opts = ['紅燈', '黃燈', '綠燈', '不會亮'];
+          const ansIdx = opts.indexOf(ansColor);
+          bank.push({
+            id,
+            tag: '週期規律',
+            origin: '源自 LED 跑馬燈與計數器迴圈，讓孩子用除法餘數快速預測第 N 步狀態。',
+            prompt: `機器人燈號依序亮起：紅燈 → 黃燈 → 綠燈 → 紅燈 → 黃燈 → 綠燈……請問第 ${target} 個亮起的是什麼？`,
+            plainText: `每 3 個一組重複，算 ${target} ÷ 3 的餘數就能知道答案。`,
+            constraints: ['每 3 個一組', `目標：第 ${target} 個`, '看餘數'],
+            visualCaption: '燈號循環計算卡',
+            options: opts,
+            answer: ansIdx === -1 ? 0 : ansIdx,
+            hint: `算算 ${target} ÷ 3 餘多少（餘 1=紅、餘 2=黃、餘 0=綠）。`,
+            steps: [`週期為 3。`, `計算 ${target} ÷ 3 的餘數。`, `對應燈號為${ansColor}。`],
+            explanation: `第 ${target} 個燈號依 3 一組循環，結果為${ansColor}。`
+          });
+        } else if (typeIdx === 7) {
+          // 策略最佳化
+          const count = id % 2 === 0 ? 9 : 8;
+          bank.push({
+            id,
+            tag: '策略最佳化',
+            origin: '源自假幣分治法，訓練孩子用「每次砍掉最多可能性」的策略省步驟。',
+            prompt: `有 ${count} 顆外觀相同的積木，其中 1 顆比較輕。用天平最少要秤幾次，一定能找出來？`,
+            plainText: '把積木分成差不多大小的幾堆秤重，找出最保險的次數。',
+            constraints: [`共 ${count} 顆`, '1 顆較輕', '求最少保證次數'],
+            visualCaption: '天平分堆策略卡',
+            options: ['1 次', '2 次', '3 次', '5 次'],
+            answer: 1,
+            hint: '先分成 3 堆比輕重，1 次就能把範圍縮小很多。',
+            steps: ['第 1 次秤重縮小範圍。', '第 2 次在較輕的那堆找出答案。', '最少只要 2 次。'],
+            explanation: `${count} 顆中找 1 顆較輕，用分堆策略最少 2 次即可確定。`
+          });
+        } else if (typeIdx === 8) {
+          // 條件邏輯
+          const condA = id % 2 === 0 ? '電量低於 20%' : '偵測到障礙物';
+          const action = id % 2 === 0 ? '自動回充電座' : '立刻停下';
+          bank.push({
+            id,
+            tag: '條件邏輯',
+            origin: '源自機器人避障與電量保護的 IF 規則，避免把單向條件當成雙向保證。',
+            prompt: `機器人規則：「如果『${condA}』，就『${action}』。」現在「沒有${condA}」，下列哪句話最正確？`,
+            plainText: '規則只寫了發生的時候要怎麼做，沒寫沒發生時一定要怎樣。',
+            constraints: [`IF ${condA}`, `THEN ${action}`, '已知：未發生'],
+            visualCaption: 'IF 條件判斷卡',
+            options: [
+              '無法單憑這條規則確定下一步',
+              `一定會${action}`,
+              '機器人一定會關機',
+              '代表感測器壞掉了'
+            ],
+            answer: 0,
+            hint: '沒有觸發條件，不代表一定不會做其他動作。',
+            steps: ['檢查條件是否成立。', '規則未定義反向結果。', '故無法單憑此規則確定。'],
+            explanation: `條件句未規定「沒有${condA}」時的唯一動作，故無法確定。`
+          });
+        } else if (typeIdx === 9) {
+          // 數獨與約束
+          const last = (id % 4) + 1;
+          const first = last + 3;
+          const code = `${first}0${last}`;
+          bank.push({
+            id,
+            tag: '數獨與約束',
+            origin: '源自密碼鎖與數獨入門，訓練孩子把數字條件一個一個代進去驗證。',
+            prompt: `3 位數密碼鎖：數字不重複、百位數比個位數大 3、十位數是 0。若個位數是 ${last}，密碼是多少？`,
+            plainText: `個位是 ${last}，百位加 3 是 ${first}，十位是 0。`,
+            constraints: ['不重複', `百位 = ${last} + 3`, '十位 = 0'],
+            visualCaption: '三位數密碼檢核表',
+            options: [code, `${last}0${first}`, `${first}${last}0`, '999'],
+            answer: 0,
+            hint: `百位是 ${first}，十位是 0，個位是 ${last}。`,
+            steps: [`個位＝${last}。`, `百位＝${last}＋3＝${first}。`, `組合為 ${code}。`],
+            explanation: `依條件組合出不重複的三位數密碼為 ${code}。`
+          });
+        } else {
+          // 布爾條件
+          bank.push({
+            id,
+            tag: '布爾條件',
+            origin: '源自布爾邏輯 AND / OR 觀念，貼近機器人感測器組合判斷。',
+            prompt: '巡線機器人「只要左感測器看到黑線 或 右感測器看到黑線」就要警報，應該用哪種邏輯？',
+            plainText: '其中一邊符合就可以，不用兩邊同時符合。',
+            constraints: ['左黑線 OR 右黑線', '任一成立即觸發'],
+            visualCaption: '感測器 OR 邏輯卡',
+            options: ['OR（或）', 'AND（且）', 'NOT（相反）', '不需要條件'],
+            answer: 0,
+            hint: '「只要……或……」對應哪一個英文邏輯詞？',
+            steps: ['題目強調「只要其中一個」。', 'OR 代表邏輯或。', '故選 OR。'],
+            explanation: '「只要其中一個成立就觸發」對應布爾邏輯的 OR。'
+          });
+        }
+      }
+      return bank;
+    }
+
+    const ALL_QUESTIONS = buildQuestionBank100();
+    let QUESTIONS = ALL_QUESTIONS.slice(0, 10);
     const STORAGE_KEY = 'robotics_logic_exam_history_v1';
 
     // ==================== 狀態管理 ====================
@@ -657,8 +895,8 @@
       tabExamBtn: document.getElementById('tabExamBtn'),
       tabLabBtn: document.getElementById('tabLabBtn'),
       examView: document.getElementById('examView'),
-      labView: document.getElementById('labView'),
-      examControlsBar: document.getElementById('examControlsBar'),
+      questionCountSelect: document.getElementById('questionCountSelect'),
+      reshuffleBtn: document.getElementById('reshuffleBtn'),
       timerPreset: document.getElementById('timerPreset'),
       timerDisplay: document.getElementById('timerDisplay'),
       modeQuizBtn: document.getElementById('modeQuizBtn'),
@@ -700,19 +938,36 @@
       toastBanner: document.getElementById('toastBanner'),
       toastInner: document.getElementById('toastInner'),
       toastMessage: document.getElementById('toastMessage'),
-      toastCloseBtn: document.getElementById('toastCloseBtn')
+      toastCloseBtn: document.getElementById('toastCloseBtn'),
+      labView: document.getElementById('labView'),
+      examControlsBar: document.getElementById('examControlsBar')
     };
 
-    // ==================== 提示列與計時器 ====================
-    function showToast(msg, type = 'info') {
-      const styles = {
-        info: 'bg-sky-50 border-sky-200 text-sky-900',
-        warn: 'bg-amber-50 border-amber-200 text-amber-900',
-        success: 'bg-emerald-50 border-emerald-200 text-emerald-900'
-      };
-      el.toastInner.className = `rounded-2xl px-4 py-3 text-sm font-semibold flex items-center justify-between gap-3 border ${styles[type] || styles.info}`;
-      el.toastMessage.textContent = msg;
-      el.toastBanner.classList.remove('hidden');
+    function applyQuestionSet(count, shuffle = false) {
+      const target = Math.max(10, Math.min(ALL_QUESTIONS.length, Number(count) || 10));
+      let pool = [...ALL_QUESTIONS];
+      if (shuffle) {
+        // 保留第 1 題或全洗牌：這裡採全洗牌，讓每次抽題更有變化
+        for (let i = pool.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+      }
+      QUESTIONS = pool.slice(0, target);
+      state.currentIndex = 0;
+      state.answers = Array(QUESTIONS.length).fill(null);
+      state.hintsOpen = Array(QUESTIONS.length).fill(false);
+      state.submitted = false;
+      el.reportCard.classList.add('hidden');
+      el.quizCard.classList.remove('hidden');
+      renderQuiz();
+      showToast(`已載入 ${QUESTIONS.length} 題（總題庫 ${ALL_QUESTIONS.length} 題）。`, 'info');
+    }
+
+    function resetExam() {
+      applyQuestionSet(el.questionCountSelect.value, false);
+      el.toastBanner.classList.add('hidden');
+      startTimer();
     }
 
     el.toastCloseBtn.addEventListener('click', () => {
@@ -793,6 +1048,8 @@
     function renderVisualCard(q, isStudy) {
       el.visualCardCaption.textContent = q.visualCaption || '';
       const box = el.visualCardContent;
+      const hasAnswered = state.answers[state.currentIndex] !== null;
+      const revealAnswer = state.submitted || (isStudy && hasAnswered);
 
       switch (q.id) {
         case 1:
@@ -812,7 +1069,7 @@
               </div>
               <div class="rounded-2xl bg-amber-50 border border-amber-200 p-3">
                 <div class="font-extrabold text-amber-900 mb-1">🏖️ 右岸（終點）</div>
-                <div class="font-bold text-slate-800">目標：🧑‍🌾 🐺 🐑 🥬</div>
+                <div class="font-bold text-slate-800">${revealAnswer ? '第2步後右岸：🧑‍🌾 🐺（羊已回左岸）' : '目標：🧑‍🌾 🐺 🐑 🥬'}</div>
               </div>
             </div>
           `;
@@ -827,35 +1084,49 @@
                 <text x="252" y="134" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">東</text>
                 <text x="130" y="256" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">南</text>
                 <text x="8" y="134" text-anchor="middle" font-size="11" font-weight="bold" fill="#0f172a">西</text>
-                <polyline points="64,196 64,108 108,108 108,196" fill="none" stroke="#0284c7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                ${
+                  revealAnswer
+                    ? `
+                      <polyline points="64,196 64,108 108,108 108,196" fill="none" stroke="#0284c7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                      <polygon points="108,204 101,191 115,191" fill="#dc2626"/>
+                    `
+                    : ''
+                }
                 <circle cx="64" cy="196" r="8" fill="#16a34a"/>
                 <text x="64" y="216" text-anchor="middle" font-size="11" font-weight="bold" fill="#15803d">起點↑</text>
-                <polygon points="108,204 101,191 115,191" fill="#dc2626"/>
               </svg>
               <div class="text-sm text-slate-700 space-y-1.5">
-                <div class="font-extrabold text-slate-900">軌跡說明：</div>
+                <div class="font-extrabold text-slate-900">指令卡（請自己畫畫看）：</div>
                 <div>1. 起點朝北 ↑ 前進 2 格</div>
-                <div>2. 右轉（順時針 90°）朝東 → 前進 1 格</div>
-                <div>3. 右轉（順時針 90°）朝南 ↓ 前進 2 格</div>
+                <div>2. 右轉（順時針 90°）→ 前進 1 格</div>
+                <div>3. 右轉（順時針 90°）→ 前進 2 格</div>
+                <div class="text-xs text-slate-500 pt-1">${revealAnswer ? '已顯示最終路徑與面向（南方 ↓）。' : '作答或進入學習引導作答後會顯示路徑。'}</div>
               </div>
             </div>
           `;
           break;
         case 3:
           box.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 ${revealAnswer ? 'sm:grid-cols-2' : 'sm:grid-cols-1'} gap-4">
               <div class="rounded-2xl bg-slate-900 text-white p-4 text-center">
-                <div class="text-xs text-slate-300 mb-2">移動前（不成立）</div>
+                <div class="text-xs text-slate-300 mb-2">原本的火柴棒算式（不成立）</div>
                 <div class="text-2xl sm:text-3xl font-extrabold tracking-widest">
-                  <span class="text-amber-300">6</span> <span class="text-rose-400 underline decoration-dashed">+</span> 4 = 4
+                  <span class="text-amber-300">6</span> <span class="text-rose-400">+</span> 4 = 4
                 </div>
+                <div class="text-xs text-slate-400 mt-2">提示：只能移動 1 根火柴棒</div>
               </div>
-              <div class="rounded-2xl bg-emerald-950 text-white p-4 text-center">
-                <div class="text-xs text-emerald-300 mb-2">移動後（成立）</div>
-                <div class="text-2xl sm:text-3xl font-extrabold tracking-widest">
-                  <span class="text-sky-300">8</span> <span class="text-emerald-300">-</span> 4 = 4
-                </div>
-              </div>
+              ${
+                revealAnswer
+                  ? `
+                    <div class="rounded-2xl bg-emerald-950 text-white p-4 text-center">
+                      <div class="text-xs text-emerald-300 mb-2">移動後（成立）</div>
+                      <div class="text-2xl sm:text-3xl font-extrabold tracking-widest">
+                        <span class="text-sky-300">8</span> <span class="text-emerald-300">-</span> 4 = 4
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
             </div>
           `;
           break;
@@ -882,15 +1153,15 @@
             <div class="grid grid-cols-3 gap-3 text-center">
               <div class="rounded-2xl bg-white border-2 border-sky-300 p-3">
                 <div class="text-xs font-bold text-slate-500">第 1 名（最前）</div>
-                <div class="text-base font-extrabold text-sky-800 mt-1">小哲</div>
+                <div class="text-base font-extrabold text-sky-800 mt-1">${revealAnswer ? '小哲' : '？'}</div>
               </div>
               <div class="rounded-2xl bg-white border-2 border-slate-300 p-3">
                 <div class="text-xs font-bold text-slate-500">第 2 名</div>
-                <div class="text-base font-extrabold text-slate-700 mt-1">？</div>
+                <div class="text-base font-extrabold text-slate-700 mt-1">${revealAnswer ? '小涵' : '？'}</div>
               </div>
               <div class="rounded-2xl bg-white border-2 border-slate-300 p-3">
                 <div class="text-xs font-bold text-slate-500">第 3 名（最後）</div>
-                <div class="text-base font-extrabold text-slate-700 mt-1">？</div>
+                <div class="text-base font-extrabold text-slate-700 mt-1">${revealAnswer ? '小宇' : '？'}</div>
               </div>
             </div>
           `;
@@ -911,17 +1182,18 @@
                     `<div class="px-3 py-2 rounded-xl text-white text-xs font-extrabold ${cls}">#${n} ${c}</div>`
                 )
                 .join('')}
-              <div class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-extrabold">… → #14 ?</div>
+              <div class="px-3 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-extrabold">… → #14 ${revealAnswer ? '黃' : '?'}</div>
             </div>
           `;
           break;
         case 7:
           box.innerHTML = `
             <div class="flex flex-wrap items-center justify-around gap-3 text-center">
-              <div class="px-4 py-3 rounded-2xl bg-white border-2 border-slate-300 font-extrabold">🔋×3</div>
+              <div class="px-4 py-3 rounded-2xl bg-white border-2 border-slate-300 font-extrabold">🔋×8</div>
               <div class="text-xl font-extrabold text-slate-500">⚖️</div>
-              <div class="px-4 py-3 rounded-2xl bg-white border-2 border-slate-300 font-extrabold">🔋×3</div>
-              <div class="px-4 py-3 rounded-2xl bg-amber-50 border-2 border-amber-300 font-extrabold text-amber-900">剩 🔋×2</div>
+              <div class="px-4 py-3 rounded-2xl bg-amber-50 border-2 border-amber-300 font-extrabold text-amber-900">
+                ${revealAnswer ? '最佳分堆：3 vs 3（剩 2）' : '找 1 顆較輕的電池'}
+              </div>
             </div>
           `;
           break;
@@ -941,11 +1213,11 @@
             <div class="grid grid-cols-3 gap-3 text-center">
               <div class="rounded-2xl bg-slate-900 text-white p-3">
                 <div class="text-xs text-slate-400">百位（+4）</div>
-                <div class="text-2xl font-extrabold mt-1">${isStudy ? '6' : '?'}</div>
+                <div class="text-2xl font-extrabold mt-1">${revealAnswer ? '6' : '?'}</div>
               </div>
               <div class="rounded-2xl bg-slate-900 text-white p-3">
                 <div class="text-xs text-slate-400">十位（最小偶數）</div>
-                <div class="text-2xl font-extrabold mt-1">${isStudy ? '0' : '?'}</div>
+                <div class="text-2xl font-extrabold mt-1">${revealAnswer ? '0' : '?'}</div>
               </div>
               <div class="rounded-2xl bg-slate-900 text-white p-3">
                 <div class="text-xs text-slate-400">個位</div>
@@ -969,13 +1241,13 @@
                 <tbody>
                   <tr class="border-t border-slate-200">
                     <td class="p-2.5 font-bold">🌵 乾燥</td>
-                    <td class="p-2.5 text-center font-extrabold text-emerald-700 bg-emerald-50">💧 啟動</td>
-                    <td class="p-2.5 text-center text-slate-500">待機</td>
+                    <td class="p-2.5 text-center ${revealAnswer ? 'font-extrabold text-emerald-700 bg-emerald-50' : 'text-slate-500'}">${revealAnswer ? '💧 啟動' : '？'}</td>
+                    <td class="p-2.5 text-center text-slate-500">${revealAnswer ? '待機' : '？'}</td>
                   </tr>
                   <tr class="border-t border-slate-200">
                     <td class="p-2.5 font-bold">💦 潮濕</td>
-                    <td class="p-2.5 text-center text-slate-500">待機</td>
-                    <td class="p-2.5 text-center text-slate-500">待機</td>
+                    <td class="p-2.5 text-center text-slate-500">${revealAnswer ? '待機' : '？'}</td>
+                    <td class="p-2.5 text-center text-slate-500">${revealAnswer ? '待機' : '？'}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1197,18 +1469,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function resetExam() {
-      state.currentIndex = 0;
-      state.answers = Array(QUESTIONS.length).fill(null);
-      state.hintsOpen = Array(QUESTIONS.length).fill(false);
-      state.submitted = false;
-      el.reportCard.classList.add('hidden');
-      el.quizCard.classList.remove('hidden');
-      el.toastBanner.classList.add('hidden');
-      startTimer();
-      renderQuiz();
-    }
-
     // ==================== 分頁切換 ====================
     function switchTab(tab) {
       state.activeTab = tab;
@@ -1428,6 +1688,14 @@
     // ==================== 事件繫結 ====================
     el.tabExamBtn.addEventListener('click', () => switchTab('exam'));
     el.tabLabBtn.addEventListener('click', () => switchTab('lab'));
+
+    el.questionCountSelect.addEventListener('change', () => {
+      applyQuestionSet(el.questionCountSelect.value, false);
+    });
+
+    el.reshuffleBtn.addEventListener('click', () => {
+      applyQuestionSet(el.questionCountSelect.value, true);
+    });
 
     el.timerPreset.addEventListener('change', () => {
       if (!state.submitted) startTimer();
